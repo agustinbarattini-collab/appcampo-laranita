@@ -7,7 +7,7 @@
  *   1) correr instalarUnimap() UNA vez (▶) y aceptar los permisos;
  *   2) en la planilla, menú "Unimap → Conectar Unimap" (usuario y clave de Unimap).
  *
- * Qué hace (cada hora y desde el menú "Unimap → Actualizar ahora"):
+ * Qué hace (todos los días a las 20 hs y cuando quieras desde el menú "Unimap → Actualizar ahora"):
  *   - Baja de Unimap los trabajos de la máquina "La Ranita - Caiman SP 3850" y los deja en
  *     la pestaña "Unimap" (se crea sola; queda el historial).
  *   - En cada fila de "Fitosanitarios" completa, DESPUÉS de las columnas de la app, dos
@@ -30,6 +30,7 @@ const UNIMAP_URL = "https://unimap.acronex.com";
 const UNIMAP_MOVILES = [4128]; // La Ranita - Caiman SP 3850 (el número al final de la dirección de "Trabajos")
 const UNIMAP_DIAS = 90; // cuántos días hacia atrás se traen
 const UNIMAP_ZONA = "America/Argentina/Buenos_Aires"; // Unimap entrega las horas en UTC
+const UNIMAP_HORA = 20; // actualización automática diaria (hora de la zona del proyecto de Apps Script)
 const UNIMAP_DIAS_ANTES = 4; // un trabajo cuenta para una aplicación cargada hasta 4 días después
 const UNIMAP_UMBRAL = 0.25; // diferencia (en %) a partir de la cual se pinta de naranja
 const UNIMAP_HOJA_TRABAJOS = "Unimap";
@@ -306,7 +307,7 @@ function unimapColumna_(hoja, titulo) {
 }
 
 /**
- * Baja Unimap y completa "Fitosanitarios". Se corre solo cada hora (disparador de
+ * Baja Unimap y completa "Fitosanitarios". Se corre solo todos los días a las 20 hs (disparador de
  * instalarUnimap) o desde el menú. Devuelve un texto con el resultado.
  */
 function actualizarUnimap() {
@@ -445,7 +446,7 @@ function unimapConectar() {
   } catch (e) {
     fin = "\n" + (e.message || e);
   }
-  ui.alert("Unimap conectado", msg + fin + "\nDesde ahora se actualiza solo cada hora.", ui.ButtonSet.OK);
+  ui.alert("Unimap conectado", msg + fin + "\nDesde ahora se actualiza solo todos los días a las " + UNIMAP_HORA + " hs (o a mano: Unimap → Actualizar ahora).", ui.ButtonSet.OK);
 }
 
 /** Menú: borra el usuario y la clave guardados. */
@@ -484,7 +485,7 @@ function instalarUnimap() {
     .filter((t) => propias.indexOf(t.getHandlerFunction()) >= 0)
     .forEach((t) => ScriptApp.deleteTrigger(t));
   unimapHojaTrabajos_(ss);
-  ScriptApp.newTrigger("actualizarUnimap").timeBased().everyHours(1).create();
+  ScriptApp.newTrigger("actualizarUnimap").timeBased().everyDays(1).atHour(UNIMAP_HORA).create();
   ScriptApp.newTrigger("unimapMenu").forSpreadsheet(ss).onOpen().create();
   try {
     unimapMenu();
