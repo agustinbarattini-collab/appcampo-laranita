@@ -777,11 +777,11 @@ async function renderListadoCargas(container, campaniaActiva) {
     return;
   }
 
-  // Se muestran las 10 más recientes de todas las campañas (sin filtro) —
+  // Se muestran las 20 más recientes de todas las campañas (sin filtro) —
   // evita depender de un estado de filtro que podía apuntar a una campaña
   // ya borrada y ocultar cargas reales sin ninguna explicación.
-  const cargas = todasLasCargas.slice(0, 10);
-  lista.innerHTML = `<h2 style="margin-top:0;">Últimas cargas (10 más recientes)</h2>`;
+  const cargas = todasLasCargas.slice(0, 20);
+  lista.innerHTML = `<h2 style="margin-top:0;">Últimas cargas (20 más recientes)</h2>`;
 
   for (const c of cargas) {
     const row = document.createElement("div");
