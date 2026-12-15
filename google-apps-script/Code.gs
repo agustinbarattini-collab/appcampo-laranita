@@ -594,6 +594,9 @@ function doPost(e) {
     if (body.accion === "guardarZonaOrden") {
       return guardarZonaOrden(body.nombre, body.zona);
     }
+    if (body.accion === "reasignarContratistaOrden") {
+      return reasignarContratistaOrden(body.nombre, body.contratistaNombre);
+    }
     if (body.accion === "actualizarRegistro") {
       return actualizarRegistro(body.tipo, body.registro);
     }
@@ -693,6 +696,50 @@ function guardarZonaOrden(nombre, zona) {
   // rechaza, vuelve como mensaje legible y no como una página de error.
   SpreadsheetApp.flush();
   return respond({ ok: true, filas: filas });
+}
+
+/**
+ * Pasa una orden de trabajo a otro contratista (se pide desde la app, en Órdenes →
+ * Reasignar). Busca la fila por el nombre de la orden y cambia la columna
+ * "contratistaNombre"; el nuevo contratista tiene que existir en "Maestros - Contratistas".
+ * Cada cambio queda anotado en "Historial de cambios". Los celulares toman el cambio
+ * en su próxima sincronización: a uno le desaparece la orden y al otro le aparece.
+ */
+function reasignarContratistaOrden(nombre, contratistaNombre) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const cfg = SHEETS.ordenTrabajo;
+  const hoja = ss.getSheetByName(cfg.name);
+  if (!hoja) return respond({ ok: false, noEncontrada: true, error: 'No existe la pestaña "' + cfg.name + '".' });
+  const pedido = String(contratistaNombre || "").trim();
+  const canonico = nombresDeMaestro(MAESTROS_SHEETS.contratistas.name).filter(function (n) {
+    return n.toLowerCase() === pedido.toLowerCase();
+  })[0];
+  if (!canonico) return respond({ ok: false, error: 'El contratista "' + pedido + '" no está en "' + MAESTROS_SHEETS.contratistas.name + '".' });
+  const colNombre = cfg.headers.indexOf("nombre") + 1;
+  const colContratista = cfg.headers.indexOf("contratistaNombre") + 1;
+  const buscado = String(nombre || "").trim().toLowerCase();
+  const lastRow = hoja.getLastRow();
+  let filas = 0;
+  if (buscado && lastRow >= 2) {
+    const nombres = hoja.getRange(2, colNombre, lastRow - 1, 1).getValues();
+    for (let i = 0; i < nombres.length; i++) {
+      if (String(nombres[i][0]).trim().toLowerCase() !== buscado) continue;
+      const celda = hoja.getRange(i + 2, colContratista);
+      const antes = String(celda.getValue()).trim();
+      filas++;
+      if (antes === canonico) continue;
+      // El desplegable de la celda es estricto y se arma con "setup": si el contratista se
+      // agregó después, rechazaría la escritura. Se saca un instante y se vuelve a poner.
+      const regla = celda.getDataValidation();
+      celda.clearDataValidations();
+      celda.setValue(canonico);
+      if (regla) celda.setDataValidation(regla);
+      registrarHistorial("reasignar contratista", cfg.name, String(nombres[i][0]).trim(), { contratistaNombre: antes }, { contratistaNombre: canonico }, antes + " → " + canonico);
+    }
+  }
+  if (filas === 0) return respond({ ok: false, noEncontrada: true, error: "orden no encontrada: " + nombre });
+  SpreadsheetApp.flush();
+  return respond({ ok: true, filas: filas, contratistaNombre: canonico });
 }
 
 // ---------------------------------------------------------------------------
