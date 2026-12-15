@@ -187,7 +187,14 @@ function parteCrearPdf_(dia, hojas, resumen) {
 
     hojas.forEach((hoja, i) => {
       const titulo = parteTituloHoja_(dia, i, hojas.length);
-      const p = i === 0 ? body.getChild(0).asParagraph().setText(titulo) : body.appendParagraph(titulo);
+      // El primer título va en el párrafo vacío que deja body.clear(); setText() no devuelve nada.
+      let p;
+      if (i === 0) {
+        p = body.getChild(0).asParagraph();
+        p.setText(titulo);
+      } else {
+        p = body.appendParagraph(titulo);
+      }
       p.setHeading(DocumentApp.ParagraphHeading.NORMAL);
       p.setSpacingBefore(0);
       p.setSpacingAfter(4);
