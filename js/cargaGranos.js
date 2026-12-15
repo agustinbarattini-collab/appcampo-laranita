@@ -199,6 +199,22 @@ const cargaGranosView = {
             <div class="muted">Se completa solo con el siguiente número de la campaña; se puede corregir.</div>
           </div>
 
+          <div class="row">
+            <div class="field">
+              <label>Bruto (kg)</label>
+              <input type="text" inputmode="decimal" id="fBruto" />
+            </div>
+            <div class="field">
+              <label>Tara (kg)</label>
+              <input type="text" inputmode="decimal" id="fTara" />
+            </div>
+          </div>
+          <div class="field">
+            <label>Kg netos del camión (bruto − tara)</label>
+            <div class="pill" id="fNetoCamion" style="font-size:1rem;padding:8px 12px;">—</div>
+            <div class="muted hidden" id="avisoNetoViejo"></div>
+          </div>
+
           <div class="field">
             <label>Origen</label>
             <div class="row">
@@ -209,7 +225,7 @@ const cargaGranosView = {
               <select id="fOrigenId" required></select>
             </div>
             <label id="fNetoLabel" style="margin-top:8px;">Kg netos</label>
-            <input type="text" inputmode="decimal" id="fNeto" required />
+            <input type="text" inputmode="decimal" id="fNeto" readonly placeholder="Se calcula con el bruto y la tara" style="background:#f2f2f2;" />
             <div class="field hidden" id="bloqueFinalizarOrigen1" style="margin-top:6px;">
               <label class="checkbox-field"><input type="checkbox" id="fFinalizarOrigen1" /> Este es el último camión de este silo bolsa — finalizarlo</label>
             </div>
@@ -249,11 +265,6 @@ const cargaGranosView = {
               <label class="checkbox-field"><input type="checkbox" id="fFinalizarOrigen3" /> Este es el último camión de este silo bolsa — finalizarlo</label>
             </div>
             <button type="button" class="secondary" id="btnQuitarOrigen3" style="margin-top:8px;">Quitar tercer origen</button>
-          </div>
-
-          <div class="field hidden" id="bloqueNetoTotal">
-            <label>Kg netos total</label>
-            <div class="pill" id="fNetoTotal" style="font-size:1rem;padding:8px 12px;">0</div>
           </div>
 
           <div class="row">
@@ -382,20 +393,33 @@ const cargaGranosView = {
     const fFinalizarOrigen3 = container.querySelector("#fFinalizarOrigen3");
     const fNeto = container.querySelector("#fNeto");
     const fNetoLabel = container.querySelector("#fNetoLabel");
-    const bloqueNetoTotal = container.querySelector("#bloqueNetoTotal");
-    const fNetoTotal = container.querySelector("#fNetoTotal");
+    const fBruto = container.querySelector("#fBruto");
+    const fTara = container.querySelector("#fTara");
+    const fNetoCamion = container.querySelector("#fNetoCamion");
+    const avisoNetoViejo = container.querySelector("#avisoNetoViejo");
     let origen2Activo = false;
     let origen3Activo = false;
+    // Cargas anteriores a bruto/tara: al corregirlas sin completar esos datos se conserva su neto.
+    let netoViejo = null;
 
-    // Cada origen se pesa/mide por separado (no hay una sola báscula para el
-    // camión entero), así que kg netos de cada uno se cargan directo y el
-    // total se calcula sumando — nunca restando uno del otro.
-    function actualizarNetoTotal() {
-      if (!origen2Activo) return;
-      const kg1 = parseNumero(fNeto.value);
-      const kg2 = parseNumero(fKgOrigen2.value);
+    // El neto del camión es bruto − tara. Con un solo origen todo el neto es de ese origen; con
+    // varios, se cargan los kg del 2.º y 3.º y al 1.º le queda lo que falta (se calcula solo).
+    function calcularNetoCamion() {
+      const b = parseNumero(fBruto.value);
+      const t = parseNumero(fTara.value);
+      if (b > 0 && t > 0) return Math.round((b - t) * 100) / 100;
+      if (b === 0 && t === 0 && netoViejo !== null) return netoViejo;
+      return null;
+    }
+    function actualizarNetos() {
+      const total = calcularNetoCamion();
+      fNetoCamion.textContent = total === null ? "—" : total.toLocaleString("es-AR") + " kg";
+      const usaViejo = netoViejo !== null && parseNumero(fBruto.value) === 0 && parseNumero(fTara.value) === 0;
+      avisoNetoViejo.classList.toggle("hidden", !usaViejo);
+      if (usaViejo) avisoNetoViejo.textContent = "Esta carga es anterior al bruto y la tara: se conserva su neto. Si completás bruto y tara, se recalcula.";
+      const kg2 = origen2Activo ? parseNumero(fKgOrigen2.value) : 0;
       const kg3 = origen3Activo ? parseNumero(fKgOrigen3.value) : 0;
-      fNetoTotal.textContent = (kg1 + kg2 + kg3).toLocaleString("es-AR");
+      fNeto.value = total === null ? "" : String(Math.round((total - kg2 - kg3) * 100) / 100);
     }
 
     async function actualizarOrigen2() {
@@ -407,10 +431,9 @@ const cargaGranosView = {
       origen2Activo = true;
       bloqueOrigen2.classList.remove("hidden");
       btnToggleOrigen2.classList.add("hidden");
-      fNetoLabel.textContent = "Kg netos 1er origen";
-      bloqueNetoTotal.classList.remove("hidden");
+      fNetoLabel.textContent = "Kg netos 1er origen (se calcula solo)";
       await actualizarOrigen2();
-      actualizarNetoTotal();
+      actualizarNetos();
     }
     async function actualizarOrigen3() {
       await poblarOrigenSelect(origen3IdSel, origen3TipoSel.value);
@@ -422,7 +445,7 @@ const cargaGranosView = {
       bloqueOrigen3.classList.remove("hidden");
       btnToggleOrigen3.classList.add("hidden");
       await actualizarOrigen3();
-      actualizarNetoTotal();
+      actualizarNetos();
     }
     function desactivarOrigen3() {
       origen3Activo = false;
@@ -431,12 +454,12 @@ const cargaGranosView = {
       origen3IdSel.value = "";
       fKgOrigen3.value = "";
       fFinalizarOrigen3.checked = false;
-      actualizarNetoTotal();
+      actualizarNetos();
     }
     btnToggleOrigen3.addEventListener("click", activarOrigen3);
     btnQuitarOrigen3.addEventListener("click", desactivarOrigen3);
     origen3TipoSel.addEventListener("change", actualizarOrigen3);
-    fKgOrigen3.addEventListener("input", actualizarNetoTotal);
+    fKgOrigen3.addEventListener("input", actualizarNetos);
 
     function desactivarOrigen2() {
       // Sin 2do origen no puede haber 3ro: se quitan los dos.
@@ -445,16 +468,17 @@ const cargaGranosView = {
       bloqueOrigen2.classList.add("hidden");
       btnToggleOrigen2.classList.remove("hidden");
       fNetoLabel.textContent = "Kg netos";
-      bloqueNetoTotal.classList.add("hidden");
       origen2IdSel.value = "";
       fKgOrigen2.value = "";
       fFinalizarOrigen2.checked = false;
+      actualizarNetos();
     }
     btnToggleOrigen2.addEventListener("click", activarOrigen2);
     btnQuitarOrigen2.addEventListener("click", desactivarOrigen2);
     origen2TipoSel.addEventListener("change", actualizarOrigen2);
-    fNeto.addEventListener("input", actualizarNetoTotal);
-    fKgOrigen2.addEventListener("input", actualizarNetoTotal);
+    fBruto.addEventListener("input", actualizarNetos);
+    fTara.addEventListener("input", actualizarNetos);
+    fKgOrigen2.addEventListener("input", actualizarNetos);
 
     await poblarCorredorSelect(container.querySelector("#fCorredorId"));
 
@@ -479,7 +503,9 @@ const cargaGranosView = {
       origenTipoSel.value = c.origenTipo === "silo" ? "silo" : "lote";
       await actualizarOrigen1();
       asegurarOpcion(origenIdSel, c.origenId, c.origenNombre);
-      fNeto.value = String((c.kgNeto || 0) - kg2 - kg3);
+      fBruto.value = c.kgBrutos ? String(c.kgBrutos) : "";
+      fTara.value = c.tara ? String(c.tara) : "";
+      if (!c.kgBrutos && !c.tara) netoViejo = c.kgNeto || 0;
       if (c.origen2Nombre) {
         await activarOrigen2();
         origen2TipoSel.value = c.origen2Tipo === "silo" ? "silo" : "lote";
@@ -493,8 +519,8 @@ const cargaGranosView = {
           asegurarOpcion(origen3IdSel, c.origen3Id, c.origen3Nombre);
           fKgOrigen3.value = String(kg3);
         }
-        actualizarNetoTotal();
       }
+      actualizarNetos();
       fCultivo.value = c.cultivo || "";
       container.querySelector("#fCtg").value = c.ctg || "";
       container.querySelector("#fChofer").value = c.chofer || "";
@@ -548,7 +574,11 @@ const cargaGranosView = {
         alert("Elegí el origen (lote o silo bolsa).");
         return;
       }
-      const kgOrigen1 = parseNumero(container.querySelector("#fNeto").value);
+      const netoCamion = calcularNetoCamion();
+      if (netoCamion === null || netoCamion <= 0) {
+        alert("Cargá el bruto y la tara del camión: el neto (bruto − tara) tiene que ser mayor a cero.");
+        return;
+      }
 
       let kgOrigen2 = 0;
       let origen2Id = "";
@@ -589,7 +619,12 @@ const cargaGranosView = {
           return;
         }
       }
-      const neto = kgOrigen1 + kgOrigen2 + kgOrigen3;
+      const kgOrigen1 = Math.round((netoCamion - kgOrigen2 - kgOrigen3) * 100) / 100;
+      if (kgOrigen1 <= 0) {
+        alert("Los kg del 2.º y 3.º origen suman igual o más que el neto del camión (" + netoCamion.toLocaleString("es-AR") + " kg). Revisalos.");
+        return;
+      }
+      const neto = netoCamion;
 
       let origenNombre = "";
       let silo1KgResidual = null;
@@ -702,8 +737,8 @@ const cargaGranosView = {
         nCarga: parseInt(fNCarga.value, 10) || (editando ? null : await siguienteNumero(campaniaId, campania ? campania.nombre : "")),
         corredorId,
         corredorNombre: corredor ? corredor.nombre : "",
-        kgBrutos: 0,
-        tara: 0,
+        kgBrutos: parseNumero(fBruto.value),
+        tara: parseNumero(fTara.value),
         kgNeto: neto,
         humedad: container.querySelector("#fHumedad").value.trim() ? parseNumero(container.querySelector("#fHumedad").value) : null,
         observaciones: container.querySelector("#fObs").value.trim(),
@@ -794,7 +829,8 @@ async function renderListadoCargas(container, campaniaActiva) {
     if (c.origen2Nombre) origenes.push({ nombre: c.origen2Nombre, tipo: c.origen2Tipo, kg: kgOrigen2 });
     if (c.origen3Nombre) origenes.push({ nombre: c.origen3Nombre, tipo: c.origen3Tipo, kg: kgOrigen3 });
     const origenTxt = origenes.map((o) => `<strong>${o.nombre}</strong> (${tipoTxt(o.tipo)})`).join(" + ");
-    const kgTxt = origenes.length > 1 ? `${c.kgNeto} kg netos (${origenes.map((o) => o.kg).join(" + ")})` : `${c.kgNeto} kg netos`;
+    const kgBase = origenes.length > 1 ? `${c.kgNeto} kg netos (${origenes.map((o) => o.kg).join(" + ")})` : `${c.kgNeto} kg netos`;
+    const kgTxt = c.kgBrutos ? `${kgBase} · bruto ${c.kgBrutos} − tara ${c.tara}` : kgBase;
     const campaniaTxt = c.campaniaNombre || (campaniaActiva ? campaniaActiva.nombre : "sin campaña");
     const fotoTxt = c.fotoUrl
       ? ` · <a href="${c.fotoUrl}" target="_blank" rel="noopener">Ver foto</a>`
