@@ -14,8 +14,8 @@
  *   - Lo manda por mail. Si ese día no hubo cargas, no manda nada.
  *   - También a mano: menú "Parte diario → Enviar el de hoy / Enviar el de otra fecha…".
  *
- * Todo sale de lo que ya se carga en la app. Lo que la app no registra (hora, bruto, tara)
- * queda en blanco para anotarlo a mano en la hoja impresa.
+ * Todo sale de lo que ya se carga en la app (incluidos bruto y tara). En las cargas hechas antes
+ * de que la app pidiera bruto y tara, esos dos casilleros quedan en blanco.
  */
 
 // A quién se manda. Vacío = al dueño de la planilla. Varios: "a@x.com, b@y.com".
@@ -30,11 +30,10 @@ const PARTE_ZONA = "America/Argentina/Buenos_Aires";
 const PARTE_COLUMNAS = [
   { titulo: "N°", ancho: 30, alinear: "C" },
   { titulo: "Cultivo", ancho: 50, alinear: "L" },
-  { titulo: "Hora", ancho: 35, alinear: "C" },
   { titulo: "Fecha", ancho: 40, alinear: "C" },
-  { titulo: "Lote / origen", ancho: 80, alinear: "L" },
-  { titulo: "Contratista", ancho: 65, alinear: "L" },
-  { titulo: "Chofer", ancho: 100, alinear: "L" },
+  { titulo: "Lote / origen", ancho: 90, alinear: "L" },
+  { titulo: "Contratista", ancho: 75, alinear: "L" },
+  { titulo: "Chofer", ancho: 115, alinear: "L" },
   { titulo: "Patente", ancho: 55, alinear: "L" },
   { titulo: "Bruto", ancho: 50, alinear: "R" },
   { titulo: "Tara", ancho: 50, alinear: "R" },
@@ -43,8 +42,8 @@ const PARTE_COLUMNAS = [
   { titulo: "Destino", ancho: 70, alinear: "L" },
   { titulo: "Carta de porte / CTG", ancho: 85, alinear: "L" },
 ];
-const PARTE_COL_NETO = 10;
-const PARTE_COL_CHOFER = 6;
+const PARTE_COL_NETO = PARTE_COLUMNAS.findIndex((c) => c.titulo === "Neto");
+const PARTE_COL_CHOFER = PARTE_COLUMNAS.findIndex((c) => c.titulo === "Chofer");
 
 function parteRelleno_(n, ancho) {
   let s = String(n);
@@ -103,17 +102,18 @@ function parteCargasDelDia(todas, dia) {
 function parteFilaCarga_(c, dia) {
   const origenes = [c.origenNombre, c.origen2Nombre, c.origen3Nombre].map(parteTexto_).filter(Boolean).join(" + ");
   const kg = parseFloat(c.kgNeto) || 0;
+  const bruto = parseFloat(c.kgBrutos) || 0;
+  const tara = parseFloat(c.tara) || 0;
   return [
     parteTexto_(c.nCarga),
     parteTexto_(c.cultivo),
-    "",
     dia.slice(8, 10) + "/" + dia.slice(5, 7),
     origenes,
     parteTexto_(c.transportista),
     parteTexto_(c.chofer),
     parteTexto_(c.patente),
-    "",
-    "",
+    bruto ? parteNumero_(bruto) : "",
+    tara ? parteNumero_(tara) : "",
     kg ? parteNumero_(kg) : "",
     parteTexto_(c.humedad).replace(".", ","),
     parteTexto_(c.corredorNombre),
@@ -270,7 +270,7 @@ function parteEnviarDia_(dia) {
     resumen.camiones + (resumen.camiones === 1 ? " camión" : " camiones") + ", " + parteNumero_(resumen.kg) + " kg netos.",
   ]
     .concat(lineas.length > 1 ? [""].concat(lineas.map((l) => "  • " + l)) : [])
-    .concat(["", "Va adjunto el parte (" + hojas.length + (hojas.length === 1 ? " hoja" : " hojas") + ", " + PARTE_FILAS + " cargas por hoja), listo para imprimir.", "Lo que la app no registra (hora, bruto y tara) queda en blanco para anotar a mano."])
+    .concat(["", "Va adjunto el parte (" + hojas.length + (hojas.length === 1 ? " hoja" : " hojas") + ", " + PARTE_FILAS + " cargas por hoja), listo para imprimir."])
     .join("\n");
   MailApp.sendEmail({
     to: destino,
