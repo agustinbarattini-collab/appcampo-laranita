@@ -155,7 +155,9 @@ const MAESTROS_SHEETS = {
   // en stockUtils.js). Completar a mano por fila, igual que las demás
   // columnas de este maestro — no hace falta que coincida con ninguna
   // campaña "activa" en particular, es la campaña en la que se armó ESE silo.
-  silosBolsa: { name: "Maestros - Silos Bolsa", headers: ["nombre", "cultivo", "kgTotalInicial", "campaniaNombre"] },
+  // "playa" va al final para no correr las columnas ya cargadas: sector del campo
+  // (se nombra con números) donde está guardado el bolsón.
+  silosBolsa: { name: "Maestros - Silos Bolsa", headers: ["nombre", "cultivo", "kgTotalInicial", "campaniaNombre", "playa"] },
   corredores: { name: "Maestros - Corredores", headers: ["nombre"] },
   insumos: { name: "Maestros - Insumos", headers: ["nombre", "unidad"] },
   proveedores: { name: "Maestros - Proveedores", headers: ["nombre"] },

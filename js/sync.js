@@ -457,6 +457,7 @@ async function importarMaestros() {
       record.campaniaId = campaniaId;
       record.campaniaNombre = campaniaNombre;
       record.kgTotalInicial = parseFloat(fila.kgTotalInicial) || 0;
+      record.playa = String(fila.playa === undefined || fila.playa === null ? "" : fila.playa).trim();
       await dbPut("silosBolsa", record);
       if (existente) actualizados++;
       else nuevos++;

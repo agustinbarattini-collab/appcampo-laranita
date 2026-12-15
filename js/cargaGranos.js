@@ -55,7 +55,7 @@ async function poblarOrigenSelect(select, tipo) {
       .filter((s) => !s.finalizado)
       .sort((a, b) => a.nombre.localeCompare(b.nombre));
     for (const s of silos) {
-      select.innerHTML += `<option value="${s.id}">${s.nombre}${s.campaniaNombre ? ` (${s.campaniaNombre})` : ""} — ${s.kgResidual < 0 ? "excedido en " + Math.abs(s.kgResidual) + " kg" : s.kgResidual + " kg restantes"}${s.cultivo ? ` (${s.cultivo})` : ""}</option>`;
+      select.innerHTML += `<option value="${s.id}">${s.nombre}${s.playa ? ` · playa ${s.playa}` : ""}${s.campaniaNombre ? ` (${s.campaniaNombre})` : ""} — ${s.kgResidual < 0 ? "excedido en " + Math.abs(s.kgResidual) + " kg" : s.kgResidual + " kg restantes"}${s.cultivo ? ` (${s.cultivo})` : ""}</option>`;
     }
   }
 }
