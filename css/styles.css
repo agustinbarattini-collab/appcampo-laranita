@@ -230,6 +230,10 @@ button:disabled {
 .stock-campania-pills .pill strong { font-weight: 600; }
 
 /* Reasignar una orden a otro contratista (Órdenes → Pendientes, modo edición). */
+.ot-titulo { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ot-titulo h2 { margin-bottom: 4px; }
+.ot-lapiz { width: auto; margin: 0 0 4px; padding: 5px 12px; border-radius: 16px; border: 1px solid #c9d1c8; background: #fff; color: #4a5a4c; font-size: 0.8rem; }
+.ot-lapiz.activo { background: var(--color-primario); border-color: var(--color-primario); color: #fff; }
 .ro-fila { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0; }
 .ro-fila button, .ro-aviso button { padding: 4px 10px; font-size: 0.75rem; width: auto; margin: 0; }
 .ro-aviso { margin: 4px 0; padding: 6px 8px; border-radius: 8px; background: #fff6e5; color: #8a5a00; font-size: 0.8rem; }

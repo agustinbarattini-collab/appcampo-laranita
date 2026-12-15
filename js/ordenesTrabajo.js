@@ -1,8 +1,8 @@
 import { dbGetAll } from "./db.js";
 import { getOrdenesConEstado } from "./stockUtils.js";
-import { formatearFechaCorta } from "./ui.js";
+import { formatearFechaCorta, toast } from "./ui.js";
 import { APP_CONFIG } from "./config.js";
-import { conectarGestoEditor, montarZonaEnOrden } from "./zonaOrden.js";
+import { puedeEditarZonas, alternarModoEditor, montarZonaEnOrden } from "./zonaOrden.js";
 import { montarContratistaEnOrden } from "./reasignarOrden.js";
 import { montarEdicionEnOrden } from "./editarOrden.js";
 
@@ -43,8 +43,16 @@ const ordenesTrabajoView = {
     const lotesOpciones = [...lotesEnOrdenes.entries()].sort((a, b) => String(a[1]).localeCompare(String(b[1])));
     if (this.state.loteId && !lotesEnOrdenes.has(this.state.loteId)) this.state.loteId = "";
 
+    const modoEdicion = !ES_APP_CONTRATISTA && puedeEditarZonas();
     container.innerHTML = `
-      <h2>Órdenes de Trabajo</h2>
+      <div class="ot-titulo">
+        <h2>Órdenes de Trabajo</h2>
+        ${
+          ES_APP_CONTRATISTA
+            ? ""
+            : `<button type="button" id="btnModoEdicion" class="ot-lapiz ${modoEdicion ? "activo" : ""}" title="Modo edición" aria-pressed="${modoEdicion}">✏️${modoEdicion ? " Edición activada" : ""}</button>`
+        }
+      </div>
       <div class="card">
         <div class="${ES_APP_CONTRATISTA ? "hidden" : ""}">
           <label style="font-size:0.8rem;">Ver órdenes de</label>
@@ -75,11 +83,12 @@ const ordenesTrabajoView = {
       <div class="card" id="listaRealizadas"></div>
     `;
 
-    // 5 toques en el título activan/desactivan el modo edición de zonas (solo en
-    // empresas con mapa de lotes y no en la app de un contratista).
-    if (APP_CONFIG.lotesGeo) {
-      conectarGestoEditor(container.querySelector("h2"), () => this.render(container));
-    }
+    // El lápiz prende/apaga el modo edición (zonas, reasignar contratista, editar productos).
+    // No está en la app de un contratista.
+    container.querySelector("#btnModoEdicion")?.addEventListener("click", () => {
+      toast(alternarModoEditor() ? "Modo edición ACTIVADO en este celular" : "Modo edición desactivado");
+      this.render(container);
+    });
 
     container.querySelector("#fContratistaFiltro").addEventListener("change", (e) => {
       this.state.contratistaId = e.target.value;
