@@ -88,6 +88,9 @@ function flattenOrdenTrabajo(r) {
   out.contratistaPendiente = undefined;
   out.contratistaError = undefined;
   out.contratistaAnterior = undefined;
+  out.productosPendiente = undefined;
+  out.productosError = undefined;
+  out.productosAnterior = undefined;
   out.anulada = undefined;
   out.lotes = undefined;
   out.productosPlanificados = undefined;
@@ -135,6 +138,8 @@ async function contarPendientes() {
   total += ordenes.filter((o) => o.zonaPendiente).length;
   // Órdenes reasignadas a otro contratista desde la app que todavía no se subieron.
   total += ordenes.filter((o) => o.contratistaPendiente).length;
+  // Productos/dosis de órdenes editados desde la app que todavía no se subieron.
+  total += ordenes.filter((o) => o.productosPendiente).length;
   // Ediciones y eliminaciones esperando subir (ver cambios.js). Una edición de un
   // registro que todavía no se subió ya se cuenta arriba (va a subir con los datos nuevos).
   for (const c of await listarCambios()) {
@@ -298,6 +303,67 @@ async function subirContratistasPendientes() {
   return { ocupado: false, resultados };
 }
 
+let subiendoProductos = false;
+
+// Sube a la planilla los productos y dosis de las órdenes que se editaron desde la app
+// (ver editarOrden.js). Mismo esquema que contratista/zona: queda "productosPendiente"
+// hasta que la planilla confirma. Devuelve { ocupado, resultados }.
+async function subirProductosPendientes() {
+  if (subiendoProductos) return { ocupado: true, resultados: [] };
+  subiendoProductos = true;
+  epocaSync++;
+  const resultados = [];
+  try {
+    const ordenes = await dbGetAll("ordenesTrabajo");
+    for (const o of ordenes.filter((x) => x.productosPendiente)) {
+      const marcarError = async (mensaje) => {
+        const fresca = (await dbGetAll("ordenesTrabajo")).find((x) => x.id === o.id);
+        if (fresca) {
+          fresca.productosError = mensaje;
+          await dbPut("ordenesTrabajo", fresca);
+        }
+      };
+      const enviado = JSON.stringify(o.productosPlanificados || []);
+      try {
+        const data = await llamarBackend({
+          accion: "editarProductosOrden",
+          nombre: o.nombre,
+          productos: (o.productosPlanificados || []).map((p) => ({
+            nombre: p.productoNombre,
+            dosisPorHa: p.dosisPorHa,
+            unidad: p.unidad || "",
+          })),
+        });
+        if (!data.ok) {
+          const mensaje = String(data.error || "la planilla la rechazó");
+          console.warn("La planilla rechazó el cambio de productos:", o.nombre, mensaje);
+          await marcarError(mensaje);
+          resultados.push({ nombre: o.nombre, ok: false, mensaje });
+          continue;
+        }
+        // Se relee por si mientras se subía se volvió a editar.
+        const fresca = (await dbGetAll("ordenesTrabajo")).find((x) => x.id === o.id);
+        if (fresca && JSON.stringify(fresca.productosPlanificados || []) === enviado) {
+          fresca.productosPendiente = false;
+          fresca.productosError = "";
+          fresca.productosAnterior = undefined;
+          await dbPut("ordenesTrabajo", fresca);
+        }
+        resultados.push({ nombre: o.nombre, ok: true, mensaje: "" });
+      } catch (err) {
+        const mensaje = describirErrorDeRed(err);
+        console.warn("No se pudo subir el cambio de productos:", o.nombre, err);
+        await marcarError(mensaje);
+        resultados.push({ nombre: o.nombre, ok: false, mensaje });
+      }
+    }
+  } finally {
+    subiendoProductos = false;
+    epocaSync++;
+  }
+  return { ocupado: false, resultados };
+}
+
 // Helpers para anotar un cambio desde acá (cambios.js ya los tiene, pero sin dependencia circular).
 async function anotarEdicion(store, tipo, id) {
   const clave = claveDe(tipo, id);
@@ -398,6 +464,7 @@ async function syncAll(onProgress) {
     }
     await subirZonasPendientes();
     await subirContratistasPendientes();
+    await subirProductosPendientes();
     await subirCambiosPendientes();
   } finally {
     syncing = false;
@@ -980,6 +1047,8 @@ async function unflattenOrdenTrabajo(fila) {
   // Igual con el contratista: si en este celular se reasignó la orden y todavía no se
   // subió, manda lo de acá (la planilla aún tiene el contratista anterior).
   const contratistaPendiente = !!(existente && existente.contratistaPendiente);
+  // Y con los productos/dosis editados desde la app y todavía sin subir.
+  const productosPendiente = !!(existente && existente.productosPendiente);
   return {
     id: existente ? existente.id : fila.id || uid(),
     zona,
@@ -995,7 +1064,10 @@ async function unflattenOrdenTrabajo(fila) {
     fechaAsignacion: fila.fechaAsignacion || "",
     fechaLimite: fila.fechaLimite || "",
     has: parseFloat(fila.has) || 0,
-    productosPlanificados,
+    productosPlanificados: productosPendiente ? existente.productosPlanificados : productosPlanificados,
+    productosPendiente,
+    productosError: productosPendiente ? existente.productosError || "" : "",
+    productosAnterior: productosPendiente ? existente.productosAnterior : undefined,
     observaciones: fila.observaciones || "",
     anulada: estaAnulada(fila.estado),
     fechaCreacion: fila.fechaCreacion || new Date().toISOString(),
@@ -1128,4 +1200,4 @@ async function pullAll() {
   }
 }
 
-export { syncAll, contarPendientes, importarMaestros, pullAll, subirZonasPendientes, subirContratistasPendientes, describirErrorDeRed };
+export { syncAll, contarPendientes, importarMaestros, pullAll, subirZonasPendientes, subirContratistasPendientes, subirProductosPendientes, describirErrorDeRed };

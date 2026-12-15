@@ -237,6 +237,11 @@ button:disabled {
 .ro-form { margin: 6px 0; padding: 8px; border-radius: 8px; background: #f4f6f4; }
 .ro-form select { margin: 6px 0; }
 .ro-botones { display: flex; gap: 8px; }
+.eo-boton { margin: 6px 0 2px; }
+.eo-boton button, .ro-form .eo-fila button, .ro-form > button { width: auto; padding: 4px 10px; font-size: 0.75rem; margin: 0; }
+.eo-fila { display: grid; grid-template-columns: 1fr 72px 46px auto; align-items: center; gap: 6px; margin-bottom: 6px; }
+.eo-fila select, .eo-fila input { margin: 0; min-width: 0; }
+.eo-unidad { white-space: nowrap; }
 .ro-botones button { width: auto; padding: 6px 14px; font-size: 0.85rem; }
 
 .pill.pendiente { background: #fdecea; color: #c0392b; }

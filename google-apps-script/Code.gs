@@ -597,6 +597,9 @@ function doPost(e) {
     if (body.accion === "reasignarContratistaOrden") {
       return reasignarContratistaOrden(body.nombre, body.contratistaNombre);
     }
+    if (body.accion === "editarProductosOrden") {
+      return editarProductosOrden(body.nombre, body.productos);
+    }
     if (body.accion === "actualizarRegistro") {
       return actualizarRegistro(body.tipo, body.registro);
     }
@@ -740,6 +743,75 @@ function reasignarContratistaOrden(nombre, contratistaNombre) {
   if (filas === 0) return respond({ ok: false, noEncontrada: true, error: "orden no encontrada: " + nombre });
   SpreadsheetApp.flush();
   return respond({ ok: true, filas: filas, contratistaNombre: canonico });
+}
+
+/**
+ * Cambia los productos, dosis y unidades de una orden de trabajo (se pide desde la app,
+ * en Órdenes → Editar productos). "productos" es la lista COMPLETA como queda: [{ nombre,
+ * dosisPorHa, unidad }] (de 1 a 7). Cada producto tiene que existir en "Maestros - Insumos".
+ * Los lugares de producto que sobran quedan vacíos. Se anota en "Historial de cambios".
+ */
+function editarProductosOrden(nombre, productos) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const cfg = SHEETS.ordenTrabajo;
+  const hoja = ss.getSheetByName(cfg.name);
+  if (!hoja) return respond({ ok: false, noEncontrada: true, error: 'No existe la pestaña "' + cfg.name + '".' });
+  if (!Array.isArray(productos) || productos.length < 1 || productos.length > 7) {
+    return respond({ ok: false, error: "la orden tiene que llevar entre 1 y 7 productos" });
+  }
+  const hojaInsumos = ss.getSheetByName(MAESTROS_SHEETS.insumos.name);
+  const insumos = hojaInsumos && hojaInsumos.getLastRow() >= 2
+    ? hojaInsumos.getRange(2, 1, hojaInsumos.getLastRow() - 1, 2).getValues()
+    : [];
+  const limpios = [];
+  const vistos = {};
+  for (let i = 0; i < productos.length; i++) {
+    const p = productos[i] || {};
+    const pedido = String(p.nombre || "").trim();
+    const insumo = insumos.filter(function (f) { return String(f[0]).trim().toLowerCase() === pedido.toLowerCase(); })[0];
+    if (!insumo) return respond({ ok: false, error: 'El producto "' + pedido + '" no está en "' + MAESTROS_SHEETS.insumos.name + '".' });
+    const canonico = String(insumo[0]).trim();
+    if (vistos[canonico.toLowerCase()]) return respond({ ok: false, error: 'El producto "' + canonico + '" está repetido.' });
+    vistos[canonico.toLowerCase()] = true;
+    const dosis = parseFloat(p.dosisPorHa);
+    if (!(dosis > 0)) return respond({ ok: false, error: 'La dosis de "' + canonico + '" tiene que ser mayor a 0.' });
+    const unidad = String(p.unidad || insumo[1] || "").trim();
+    limpios.push({ nombre: canonico, dosisPorHa: dosis, unidad: unidad });
+  }
+  const colNombre = cfg.headers.indexOf("nombre") + 1;
+  const colPrimero = cfg.headers.indexOf("producto1Nombre") + 1;
+  const buscado = String(nombre || "").trim().toLowerCase();
+  const lastRow = hoja.getLastRow();
+  let filas = 0;
+  if (buscado && lastRow >= 2) {
+    const nombres = hoja.getRange(2, colNombre, lastRow - 1, 1).getValues();
+    for (let i = 0; i < nombres.length; i++) {
+      if (String(nombres[i][0]).trim().toLowerCase() !== buscado) continue;
+      filas++;
+      const rango = hoja.getRange(i + 2, colPrimero, 1, 21); // 7 productos x (nombre, dosis, unidad)
+      const antesVals = rango.getValues()[0];
+      const antes = [];
+      for (let k = 0; k < 7; k++) {
+        if (String(antesVals[k * 3]).trim() !== "") antes.push({ nombre: antesVals[k * 3], dosisPorHa: antesVals[k * 3 + 1], unidad: antesVals[k * 3 + 2] });
+      }
+      const nuevos = [];
+      for (let k = 0; k < 7; k++) {
+        const p = limpios[k];
+        nuevos.push(p ? p.nombre : "", p ? p.dosisPorHa : "", p ? p.unidad : "");
+      }
+      // Los desplegables de producto y unidad son estrictos y se arman con "setup": si hay un
+      // producto o unidad que se agregó después, rechazarían la escritura. Se sacan un
+      // instante y se vuelven a poner.
+      const reglas = rango.getDataValidations();
+      rango.clearDataValidations();
+      rango.setValues([nuevos]);
+      rango.setDataValidations(reglas);
+      registrarHistorial("editar productos de orden", cfg.name, String(nombres[i][0]).trim(), { productos: antes }, { productos: limpios }, "productos y dosis de la orden");
+    }
+  }
+  if (filas === 0) return respond({ ok: false, noEncontrada: true, error: "orden no encontrada: " + nombre });
+  SpreadsheetApp.flush();
+  return respond({ ok: true, filas: filas });
 }
 
 // ---------------------------------------------------------------------------
