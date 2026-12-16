@@ -748,7 +748,7 @@ function reasignarContratistaOrden(nombre, contratistaNombre) {
 /**
  * Cambia los productos, dosis y unidades de una orden de trabajo (se pide desde la app,
  * en Órdenes → Editar productos). "productos" es la lista COMPLETA como queda: [{ nombre,
- * dosisPorHa, unidad }] (de 1 a 7). Cada producto tiene que existir en "Maestros - Insumos".
+ * dosisPorHa, unidad }] (de 1 hasta el máximo de la pestaña). Cada producto tiene que existir en "Maestros - Insumos".
  * Los lugares de producto que sobran quedan vacíos. Se anota en "Historial de cambios".
  */
 function editarProductosOrden(nombre, productos) {
@@ -756,8 +756,10 @@ function editarProductosOrden(nombre, productos) {
   const cfg = SHEETS.ordenTrabajo;
   const hoja = ss.getSheetByName(cfg.name);
   if (!hoja) return respond({ ok: false, noEncontrada: true, error: 'No existe la pestaña "' + cfg.name + '".' });
-  if (!Array.isArray(productos) || productos.length < 1 || productos.length > 7) {
-    return respond({ ok: false, error: "la orden tiene que llevar entre 1 y 7 productos" });
+  // Cuántos productos admite la pestaña (6 o 7, según las columnas de esta empresa).
+  const maxProductos = cfg.headers.filter(function (h) { return /^producto\d+Nombre$/.test(h); }).length;
+  if (!Array.isArray(productos) || productos.length < 1 || productos.length > maxProductos) {
+    return respond({ ok: false, error: "la orden tiene que llevar entre 1 y " + maxProductos + " productos" });
   }
   const hojaInsumos = ss.getSheetByName(MAESTROS_SHEETS.insumos.name);
   const insumos = hojaInsumos && hojaInsumos.getLastRow() >= 2
@@ -788,14 +790,14 @@ function editarProductosOrden(nombre, productos) {
     for (let i = 0; i < nombres.length; i++) {
       if (String(nombres[i][0]).trim().toLowerCase() !== buscado) continue;
       filas++;
-      const rango = hoja.getRange(i + 2, colPrimero, 1, 21); // 7 productos x (nombre, dosis, unidad)
+      const rango = hoja.getRange(i + 2, colPrimero, 1, maxProductos * 3); // cada producto: nombre, dosis, unidad
       const antesVals = rango.getValues()[0];
       const antes = [];
-      for (let k = 0; k < 7; k++) {
+      for (let k = 0; k < maxProductos; k++) {
         if (String(antesVals[k * 3]).trim() !== "") antes.push({ nombre: antesVals[k * 3], dosisPorHa: antesVals[k * 3 + 1], unidad: antesVals[k * 3 + 2] });
       }
       const nuevos = [];
-      for (let k = 0; k < 7; k++) {
+      for (let k = 0; k < maxProductos; k++) {
         const p = limpios[k];
         nuevos.push(p ? p.nombre : "", p ? p.dosisPorHa : "", p ? p.unidad : "");
       }
