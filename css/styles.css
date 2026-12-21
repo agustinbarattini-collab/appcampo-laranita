@@ -378,3 +378,12 @@ h2 { font-size: 1rem; margin: 4px 0 12px; color: var(--color-primario); }
   font-size: 0.78rem;
   margin-top: -6px;
 }
+
+/* Aplicación por tanques (Fitosanitarios) */
+.tanque-has { font-size: 1.6rem; text-align: center; font-weight: 700; padding: 12px; }
+.tanque-prod-nombre { font-weight: 600; }
+.tanque-unidad { flex: 0 0 auto; min-width: 26px; align-self: center; font-size: 0.9rem; color: #4a5a4c; }
+.tanque-progreso { font-size: 0.95rem; }
+.tanque-progreso .muted { margin-top: 2px; }
+.check-ultima { display: flex; align-items: center; gap: 12px; padding: 14px; margin: 4px 0 12px; background: #fdf3d8; border-radius: 8px; font-weight: 600; cursor: pointer; }
+.check-ultima input { width: 24px; height: 24px; flex: 0 0 auto; margin: 0; }

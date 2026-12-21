@@ -4,6 +4,7 @@ import { getCuentaContratistas, getOrdenesConEstado } from "./stockUtils.js";
 import { toast, formatearFechaCorta, parseNumero, asegurarOpcion } from "./ui.js";
 import { APP_CONFIG } from "./config.js";
 import { montarZonaEnOrden } from "./zonaOrden.js";
+import { tanquesView, selectorModo, modoPreferido, recordarModo } from "./tanques.js";
 
 const STORE = "aplicacionesFitosanitarios";
 const NUM_PRODUCTOS = APP_CONFIG.maxProductos || 6;
@@ -102,7 +103,13 @@ function optsOrdenes(ordenesConEstado, loteId = "") {
 }
 
 const aplicacionesFitosanitariosView = {
-  async render(container) {
+  async render(container, sub) {
+    // Empresas con aplicación por tanques: dos formas de cargar. La pestaña abre en la que se usó la última vez.
+    if (APP_CONFIG.aplicacionPorTanques) {
+      const modo = sub === "tanques" || sub === "completa" ? sub : modoPreferido();
+      if (modo === "tanques") return tanquesView.render(container);
+      recordarModo("completa");
+    }
     const [contratistas, lotes, insumos, cuenta, ordenesConEstado] = await Promise.all([
       dbGetAll("contratistas"),
       dbGetAll("lotes"),
@@ -145,6 +152,7 @@ const aplicacionesFitosanitariosView = {
 
     container.innerHTML = `
       <h2>Aplicación de Fitosanitarios</h2>
+      ${APP_CONFIG.aplicacionPorTanques ? selectorModo("completa") : ""}
       ${CONTROL_STOCK ? '<div class="card" id="cuentaCard"></div>' : ""}
       ${
         editando

@@ -81,6 +81,22 @@ const SHEETS = {
       "producto7Nombre", "producto7Cantidad", "producto7Unidad",
     ],
   },
+  // Cada tanque de la aplicación por tanques (Fitosanitarios → Por tanques). La aplicación
+  // completa se guarda recién al cerrar el lote, en la pestaña "Fitosanitarios".
+  tanqueAplicacion: {
+    name: "Tanques",
+    headers: [
+      "id", "fecha", "contratistaNombre", "loteNombre", "ordenTrabajoNombre", "hectareas",
+      "producto1Nombre", "producto1Cantidad", "producto1Unidad",
+      "producto2Nombre", "producto2Cantidad", "producto2Unidad",
+      "producto3Nombre", "producto3Cantidad", "producto3Unidad",
+      "producto4Nombre", "producto4Cantidad", "producto4Unidad",
+      "producto5Nombre", "producto5Cantidad", "producto5Unidad",
+      "producto6Nombre", "producto6Cantidad", "producto6Unidad",
+      "producto7Nombre", "producto7Cantidad", "producto7Unidad",
+      "comentarios", "fechaCreacionRegistro", "fechaSincronizacion",
+    ],
+  },
   avanceSiembra: {
     name: "Avance Siembra",
     headers: [
@@ -822,7 +838,7 @@ function editarProductosOrden(nombre, productos) {
 // Cada cambio queda registrado en la pestaña "Historial de cambios" con cómo
 // estaba la fila antes y cómo quedó, para poder revisarlo o recuperarlo.
 // ---------------------------------------------------------------------------
-const TIPOS_EDITABLES = ["cargaGranos", "movimientoInsumo", "aplicacionFitosanitaria"];
+const TIPOS_EDITABLES = ["cargaGranos", "movimientoInsumo", "aplicacionFitosanitaria", "tanqueAplicacion"];
 const HOJA_HISTORIAL = "Historial de cambios";
 const HISTORIAL_ENCABEZADOS = ["fecha y hora", "acción", "pestaña", "id", "qué cambió", "fila antes (JSON)", "fila después (JSON)"];
 

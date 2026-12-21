@@ -109,6 +109,8 @@ const TIPOS = [
   { store: "cargasGranos", tipo: "cargaGranos", flatten: flattenCarga },
   { store: "movimientosInsumos", tipo: "movimientoInsumo", flatten: flattenMovimiento },
   { store: "aplicacionesFitosanitarios", tipo: "aplicacionFitosanitaria", flatten: flattenAplicacion },
+  // Un tanque tiene la misma forma que una aplicación (lote, has y productos).
+  { store: "tanquesAplicacion", tipo: "tanqueAplicacion", flatten: flattenAplicacion },
   { store: "avanceSiembra", tipo: "avanceSiembra", flatten: flattenAvance },
   { store: "cierresSiembra", tipo: "cierreSiembra", flatten: flattenCierre },
   { store: "ajustesSiloBolsa", tipo: "ajusteSiloBolsa", flatten: flattenAjusteSiloBolsa },
@@ -949,6 +951,10 @@ async function unflattenAplicacion(fila) {
   };
 }
 
+async function unflattenTanque(fila) {
+  return unflattenAplicacion(fila);
+}
+
 async function unflattenAvance(fila) {
   const plan = await resolverPlan(fila.loteNombre, fila.cultivo, fila.campaniaNombre);
   return {
@@ -1102,6 +1108,7 @@ const TIPOS_PULL = [
   { tipo: "cargaGranos", store: "cargasGranos", unflatten: unflattenCarga },
   { tipo: "movimientoInsumo", store: "movimientosInsumos", unflatten: unflattenMovimiento },
   { tipo: "aplicacionFitosanitaria", store: "aplicacionesFitosanitarios", unflatten: unflattenAplicacion },
+  { tipo: "tanqueAplicacion", store: "tanquesAplicacion", unflatten: unflattenTanque },
   { tipo: "avanceSiembra", store: "avanceSiembra", unflatten: unflattenAvance },
   { tipo: "cierreSiembra", store: "cierresSiembra", unflatten: unflattenCierre },
   { tipo: "ajusteSiloBolsa", store: "ajustesSiloBolsa", unflatten: unflattenAjusteSiloBolsa },
@@ -1112,7 +1119,7 @@ const TIPOS_PULL = [
 // si alguien edita o elimina una fila (desde un celular o directo en la planilla), al
 // traer los registros este celular actualiza o saca su copia. Los demás tipos solo
 // agregan lo nuevo, como siempre.
-const TIPOS_RECONCILIAR = new Set(["cargaGranos", "movimientoInsumo", "aplicacionFitosanitaria"]);
+const TIPOS_RECONCILIAR = new Set(["cargaGranos", "movimientoInsumo", "aplicacionFitosanitaria", "tanqueAplicacion"]);
 
 // Si faltan más registros que esto de golpe, se asume que algo anda mal con la lectura
 // (pestaña renombrada, planilla reemplazada) y NO se borra nada del celular.

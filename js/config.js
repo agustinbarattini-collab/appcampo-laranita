@@ -14,6 +14,8 @@ const APP_CONFIG = {
   maxProductos: 7,
   // Detectar el lote por ubicación (GPS) en Fitosanitarios: necesita js/lotesGeo.js.
   lotesGeo: true,
+  // Fitosanitarios → "Por tanques": el aplicador carga tanque por tanque y cierra el lote con "última carga".
+  aplicacionPorTanques: true,
 };
 
 export { APP_CONFIG };
