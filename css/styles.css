@@ -387,3 +387,9 @@ h2 { font-size: 1rem; margin: 4px 0 12px; color: var(--color-primario); }
 .tanque-progreso .muted { margin-top: 2px; }
 .check-ultima { display: flex; align-items: center; gap: 12px; padding: 14px; margin: 4px 0 12px; background: #fdf3d8; border-radius: 8px; font-weight: 600; cursor: pointer; }
 .check-ultima input { width: 24px; height: 24px; flex: 0 0 auto; margin: 0; }
+
+/* Plazo de las órdenes: verde en plazo, amarillo vence hoy o hasta 5 días de atraso, rojo más de 5 */
+.plazo { display: inline-block; font-size: 0.72rem; font-weight: 600; padding: 1px 8px; border-radius: 10px; margin-left: 4px; }
+.plazo-verde { background: #e6f4ea; color: #1e6b34; }
+.plazo-amarillo { background: #fff4c2; color: #7a5b00; }
+.plazo-rojo { background: #fdecea; color: #b3261e; }

@@ -2,6 +2,7 @@ import { dbGetAll } from "./db.js";
 import { getOrdenesConEstado } from "./stockUtils.js";
 import { formatearFechaCorta, toast } from "./ui.js";
 import { APP_CONFIG } from "./config.js";
+import { estadoPlazo } from "./plazo.js";
 import { puedeEditarZonas, alternarModoEditor, montarZonaEnOrden } from "./zonaOrden.js";
 import { montarContratistaEnOrden } from "./reasignarOrden.js";
 import { montarEdicionEnOrden } from "./editarOrden.js";
@@ -149,6 +150,12 @@ function tablaProductos(o) {
     </table>`;
 }
 
+// "11 días atrasada" pintado al lado de la fecha límite (solo órdenes pendientes).
+function etiquetaPlazo(o) {
+  const p = estadoPlazo(o.fechaLimite);
+  return p ? ` <span class="plazo plazo-${p.nivel}">${p.texto}</span>` : "";
+}
+
 function renderListado(lista, titulo, ordenes, hayFiltro, mensajeVacioConFiltro, recargar, contratistas = [], insumos = []) {
   if (ordenes.length === 0) {
     lista.innerHTML = `<h2 style="margin-top:0;">${titulo} (0)</h2><div class="empty-state">${
@@ -167,7 +174,7 @@ function renderListado(lista, titulo, ordenes, hayFiltro, mensajeVacioConFiltro,
       <div><strong>${o.nombre}</strong></div>
       <div class="muted">Lote${o.lotes.length > 1 ? "s" : ""}: ${lotesTxt} · ${o.has} ha</div>
       ${o.observaciones ? `<div class="muted">Observaciones: ${o.observaciones}</div>` : ""}
-      <div class="muted">Fecha: ${formatearFechaCorta(o.fechaAsignacion)}${o.fechaLimite ? " – " + formatearFechaCorta(o.fechaLimite) : ""}</div>
+      <div class="muted">Fecha: ${formatearFechaCorta(o.fechaAsignacion)}${o.fechaLimite ? " – " + formatearFechaCorta(o.fechaLimite) : ""}${etiquetaPlazo(o)}</div>
       <div data-contratista></div>
       ${tablaProductos(o)}
       <div data-edicion></div>
