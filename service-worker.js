@@ -1,4 +1,4 @@
-const CACHE_NAME = "appcampo-laranita-v44";
+const CACHE_NAME = "appcampo-laranita-v45";
 const APP_SHELL = [
   "./",
   "./index.html",

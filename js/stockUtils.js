@@ -257,7 +257,8 @@ async function getOrdenesConEstado() {
   ]);
   const hoy = today();
   return ordenes
-    .filter((o) => (o.lotes || []).length > 0)
+    // Las órdenes marcadas "Anulada" en la planilla no se muestran ni se ofrecen en ninguna pantalla.
+    .filter((o) => !o.anulada && (o.lotes || []).length > 0)
     .map((o) => {
       const aplicacionesOrden = aplicaciones.filter((a) => a.ordenTrabajoId === o.id);
       const lotesAplicadosIds = new Set(aplicacionesOrden.map((a) => a.loteId));
