@@ -1,5 +1,26 @@
 import { dbGetAll } from "./db.js";
 
+// Grano de un cultivo sin la época de siembra: en una bolsa, "Soja 1era" y
+// "Soja 2da" son lo mismo (soja).
+function nombreGrano(cultivo) {
+  return String(cultivo || "")
+    .replace(/\s+(de\s+)?(1era|1ra|1°|primera|2da|2°|segunda|tard[ií]o|temprano)(?![a-záéíóú])/gi, "")
+    .trim();
+}
+
+function claveGrano(cultivo) {
+  return nombreGrano(cultivo).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
+// Lotes terminados: una carga marcada como "última carga del lote" lo finaliza
+// para su campaña y cultivo. Todo sale de las cargas (columna lotesFinalizados):
+// si se corrige o se elimina esa carga, el lote vuelve a quedar habilitado.
+const textoClave = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+
+function nombresFinalizados(carga) {
+  return String(carga.lotesFinalizados || "").split(",").map((n) => n.trim()).filter(Boolean);
+}
+
 // Agrupa los maestros de Silo Bolsa por nombre+cultivo+campaña: puede haber
 // más de uno con el mismo nombre (ej. varios bolsones que en el campo se
 // llaman igual, cargados como filas separadas en la Sheet) — se tratan como
@@ -16,6 +37,16 @@ function agruparSilosPorNombreCultivo(silos) {
     grupos.get(key).push(s);
   }
   return [...grupos.values()];
+}
+
+// Columna "loteOrigen" de una bolsa que está en más de una fila de Maestros.
+function juntarOrigenes(miembros) {
+  const conOrigen = miembros.filter((m) => m.loteOrigen);
+  const distintos = [...new Set(conOrigen.map((m) => m.loteOrigen))];
+  if (distintos.length <= 1) return distintos[0] || "";
+  return conOrigen
+    .map((m) => (/[:=;,\/+]/.test(m.loteOrigen) ? m.loteOrigen : `${m.loteOrigen}: ${m.kgTotalInicial || 0}`))
+    .join("; ");
 }
 
 async function getSilosBolsaConStock() {
@@ -71,6 +102,8 @@ async function getSilosBolsaConStock() {
     return {
       ...representante,
       id: idRepresentante,
+      ids, // todos los maestros del grupo (el Reporte los necesita)
+      loteOrigen: juntarOrigenes(miembros),
       kgTotalInicial,
       kgUsado: usado,
       kgResidual,
@@ -326,6 +359,9 @@ async function getOrdenesConEstado() {
 
 export {
   getSilosBolsaConStock,
+  nombreGrano,
+  claveGrano,
+  nombresFinalizados,
   agruparSilosPorNombreCultivo,
   getStockGranosPorCultivo,
   getStockGranosPorCampania,

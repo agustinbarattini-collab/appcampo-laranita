@@ -1,4 +1,4 @@
-const CACHE_NAME = "appcampo-laranita-v45";
+const CACHE_NAME = "appcampo-laranita-v46";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -17,6 +17,8 @@ const APP_SHELL = [
   "./js/tanquesCalculo.js",
   "./js/tarjetas.js",
   "./js/plazo.js",
+  "./js/reportes.js",
+  "./js/reporteCalculo.js",
   "./js/ordenesTrabajo.js",
   "./js/geoLotes.js",
   "./js/lotesGeo.js",

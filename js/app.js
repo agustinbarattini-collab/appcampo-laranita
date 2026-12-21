@@ -2,6 +2,7 @@ import { cargaGranosView } from "./cargaGranos.js";
 import { maestrosHubView } from "./maestrosHub.js";
 import { aplicacionesFitosanitariosView } from "./aplicacionesFitosanitarios.js";
 import { ordenesTrabajoView } from "./ordenesTrabajo.js";
+import { reportesView } from "./reportes.js";
 import { APP_CONFIG } from "./config.js";
 import { syncAll, pullAll, importarMaestros, contarPendientes } from "./sync.js";
 import { borrarTodoLocal } from "./db.js";
@@ -13,6 +14,7 @@ const routes = {
   carga: { view: cargaGranosView, label: "Carga de Granos" },
   fitosanitarios: { view: aplicacionesFitosanitariosView, label: "Fitosanitarios" },
   ordenes: { view: ordenesTrabajoView, label: "Órdenes de Trabajo" },
+  reportes: { view: reportesView, label: "Reporte" },
   maestros: { view: maestrosHubView, label: "Maestros" },
 };
 
@@ -153,6 +155,7 @@ async function router() {
 
     const route = routes[mainKey] || routes.carga;
     tabLinks.forEach((a) => a.classList.toggle("active", a.dataset.route === mainKey));
+    main.classList.toggle("ancho", mainKey === "reportes");
     await route.view.render(main, subKey);
     updateSyncStatus();
   } finally {

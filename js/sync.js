@@ -616,6 +616,7 @@ async function importarMaestrosAhora() {
       record.campaniaNombre = campaniaNombre;
       record.kgTotalInicial = parseFloat(fila.kgTotalInicial) || 0;
       record.playa = String(fila.playa === undefined || fila.playa === null ? "" : fila.playa).trim();
+      if (fila.loteOrigen !== undefined) record.loteOrigen = String(fila.loteOrigen || "").trim();
       await dbPut("silosBolsa", record);
       if (existente) actualizados++;
       else nuevos++;
@@ -677,6 +678,7 @@ async function importarMaestrosAhora() {
       record.cultivo = cultivo;
       record.campaniaNombre = campaniaNombre;
       record.superficieTeorica = parseFloat(fila.superficieTeorica) || 0;
+      if (fila.superficieCosechada !== undefined) record.superficieCosechada = parseFloat(fila.superficieCosechada) || 0;
       await dbPut("planSiembra", record);
       if (existente) actualizados++;
       else nuevos++;
@@ -1250,4 +1252,9 @@ async function pullAll() {
   }
 }
 
-export { syncAll, contarPendientes, importarMaestros, pullAll, subirZonasPendientes, subirContratistasPendientes, subirProductosPendientes, describirErrorDeRed };
+// Kg de recibo de cada camión (pestaña "Camiones y descargas"), para el Reporte.
+function traerDescargas() {
+  return llamarBackend({ accion: "leerDescargas" });
+}
+
+export { traerDescargas, syncAll, contarPendientes, importarMaestros, pullAll, subirZonasPendientes, subirContratistasPendientes, subirProductosPendientes, describirErrorDeRed };

@@ -182,13 +182,13 @@ const MAESTROS_SHEETS = {
   // campaña "activa" en particular, es la campaña en la que se armó ESE silo.
   // "playa" va al final para no correr las columnas ya cargadas: sector del campo
   // (se nombra con números) donde está guardado el bolsón.
-  silosBolsa: { name: "Maestros - Silos Bolsa", headers: ["nombre", "cultivo", "kgTotalInicial", "campaniaNombre", "playa"] },
+  silosBolsa: { name: "Maestros - Silos Bolsa", headers: ["nombre", "cultivo", "kgTotalInicial", "campaniaNombre", "playa", "loteOrigen"] },
   corredores: { name: "Maestros - Corredores", headers: ["nombre"] },
   insumos: { name: "Maestros - Insumos", headers: ["nombre", "unidad"] },
   proveedores: { name: "Maestros - Proveedores", headers: ["nombre"] },
   contratistas: { name: "Maestros - Contratistas", headers: ["nombre"] },
   campanias: { name: "Maestros - Campañas", headers: ["nombre", "activa"] },
-  planSiembra: { name: "Maestros - Plan Siembra", headers: ["loteNombre", "cultivo", "superficieTeorica", "campaniaNombre"] },
+  planSiembra: { name: "Maestros - Plan Siembra", headers: ["loteNombre", "cultivo", "superficieTeorica", "campaniaNombre", "superficieCosechada"] },
   // Depósitos/galpones para llevar el stock de Insumos desglosado por lugar
   // físico (ver Insumos → Movimiento en la app). En empresas de un solo
   // depósito esta pestaña queda vacía y la app se comporta igual que
@@ -614,6 +614,9 @@ function doPost(e) {
     }
     if (body.accion === "leerRegistros") {
       return responderRegistros();
+    }
+    if (body.accion === "leerDescargas") {
+      return responderDescargas();
     }
 
     if (body.accion === "guardarZonaOrden") {
@@ -1095,6 +1098,46 @@ function responderMaestros() {
   });
   const resetVersion = Number(leerValorConfig("resetVersion")) || 0;
   return respond({ ok: true, maestros: maestros, resetVersion: resetVersion });
+}
+
+/**
+ * Kg de recibo de cada camión, para la pestaña "Reporte" de la app. Solo lee
+ * "Camiones y descargas" (la arma Descargas.gs); las columnas se buscan por título.
+ */
+function responderDescargas() {
+  const hoja = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Camiones y descargas");
+  if (!hoja) return respond({ ok: false, error: 'no existe la pestaña "Camiones y descargas"' });
+  // Descargas.gs la borra y la vuelve a escribir: con el mismo candado no se lee a medias.
+  const candado = LockService.getScriptLock();
+  candado.waitLock(30000);
+  let valores;
+  try {
+    valores = hoja.getDataRange().getValues();
+  } finally {
+    candado.releaseLock();
+  }
+  const titulos = valores[0].map(function (t) { return String(t).trim(); });
+  const col = {
+    id: titulos.indexOf("id"),
+    estado: titulos.indexOf("Estado"),
+    brutos: titulos.indexOf("Kg brutos UNUS"),
+    netos: titulos.indexOf("Kg netos UNUS"),
+  };
+  if (col.id < 0 || col.estado < 0 || col.brutos < 0 || col.netos < 0) {
+    return respond({ ok: false, error: 'cambiaron los títulos de "Camiones y descargas"' });
+  }
+  const numero = function (v) { return typeof v === "number" ? v : null; };
+  const descargas = valores.slice(1)
+    .filter(function (f) { return String(f[col.id]).trim() !== ""; })
+    .map(function (f) {
+      return {
+        id: String(f[col.id]).trim(),
+        estado: String(f[col.estado]),
+        brutos: numero(f[col.brutos]),
+        netos: numero(f[col.netos]),
+      };
+    });
+  return respond({ ok: true, descargas: descargas });
 }
 
 function responderRegistros() {
