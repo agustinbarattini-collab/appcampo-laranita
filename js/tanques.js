@@ -40,7 +40,7 @@ function recordarModo(modo) {
 
 function selectorModo(activo) {
   const link = (modo, texto) => `<a href="#fitosanitarios/${modo}" class="${activo === modo ? "active" : ""}">${texto}</a>`;
-  return `<div class="subtabs">${link("completa", "Aplicación completa")}${link("tanques", "Por tanques")}</div>`;
+  return `<div class="subtabs">${link("completa", "Aplicación completa")}${link("tanques", "Por tanques")}${link("tarjetas", "Tarjetas")}</div>`;
 }
 
 function opcionesProductos(insumos, excluidos) {

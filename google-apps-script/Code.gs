@@ -97,6 +97,15 @@ const SHEETS = {
       "comentarios", "fechaCreacionRegistro", "fechaSincronizacion",
     ],
   },
+  // Foto de la tarjeta hidrosensible de una aplicación (Fitosanitarios → Tarjetas).
+  // La foto va a Drive ("Tarjetas hidrosensibles") y acá queda el link.
+  tarjetaHidrosensible: {
+    name: "Tarjetas",
+    headers: [
+      "id", "fecha", "contratistaNombre", "ordenTrabajoNombre", "loteNombre",
+      "observaciones", "fotoUrl", "fechaCreacionRegistro", "fechaSincronizacion",
+    ],
+  },
   avanceSiembra: {
     name: "Avance Siembra",
     headers: [
@@ -838,7 +847,7 @@ function editarProductosOrden(nombre, productos) {
 // Cada cambio queda registrado en la pestaña "Historial de cambios" con cómo
 // estaba la fila antes y cómo quedó, para poder revisarlo o recuperarlo.
 // ---------------------------------------------------------------------------
-const TIPOS_EDITABLES = ["cargaGranos", "movimientoInsumo", "aplicacionFitosanitaria", "tanqueAplicacion"];
+const TIPOS_EDITABLES = ["cargaGranos", "movimientoInsumo", "aplicacionFitosanitaria", "tanqueAplicacion", "tarjetaHidrosensible"];
 const HOJA_HISTORIAL = "Historial de cambios";
 const HISTORIAL_ENCABEZADOS = ["fecha y hora", "acción", "pestaña", "id", "qué cambió", "fila antes (JSON)", "fila después (JSON)"];
 
@@ -1045,6 +1054,7 @@ function numerarCargasExistentes() {
 const CARPETAS_POR_TIPO = {
   cargaGranos: "Carga de Granos",
   movimientoInsumo: "Insumos - Remitos",
+  tarjetaHidrosensible: "Tarjetas hidrosensibles",
 };
 
 // Guarda la foto (viene en base64 desde el cliente, ya comprimida) en Drive,

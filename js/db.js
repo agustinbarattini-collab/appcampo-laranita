@@ -1,7 +1,7 @@
 import { APP_CONFIG } from "./config.js";
 
 const DB_NAME = `appcampo_${APP_CONFIG.empresaId}`;
-const DB_VERSION = 11;
+const DB_VERSION = 12;
 
 const STORES = {
   lotes: "id",
@@ -16,6 +16,8 @@ const STORES = {
   aplicacionesFitosanitarios: "id",
   // Tanques de la aplicación por tanques (Fitosanitarios → Por tanques), hasta que se cierra el lote.
   tanquesAplicacion: "id",
+  // Fotos de tarjetas hidrosensibles (Fitosanitarios → Tarjetas).
+  tarjetasHidrosensibles: "id",
   avanceSiembra: "id",
   cierresSiembra: "id",
   planSiembra: "id",

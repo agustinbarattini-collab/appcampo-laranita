@@ -5,6 +5,7 @@ import { toast, formatearFechaCorta, parseNumero, asegurarOpcion } from "./ui.js
 import { APP_CONFIG } from "./config.js";
 import { montarZonaEnOrden } from "./zonaOrden.js";
 import { tanquesView, selectorModo, modoPreferido, recordarModo } from "./tanques.js";
+import { tarjetasView } from "./tarjetas.js";
 
 const STORE = "aplicacionesFitosanitarios";
 const NUM_PRODUCTOS = APP_CONFIG.maxProductos || 6;
@@ -106,6 +107,7 @@ const aplicacionesFitosanitariosView = {
   async render(container, sub) {
     // Empresas con aplicación por tanques: dos formas de cargar. La pestaña abre en la que se usó la última vez.
     if (APP_CONFIG.aplicacionPorTanques) {
+      if (sub === "tarjetas") return tarjetasView.render(container);
       const modo = sub === "tanques" || sub === "completa" ? sub : modoPreferido();
       if (modo === "tanques") return tanquesView.render(container);
       recordarModo("completa");
