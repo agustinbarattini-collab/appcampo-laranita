@@ -1,47 +1,14 @@
 // Pestaña "Reporte": rindes por lote. Solo lectura, no guarda ni cambia nada.
+// En La Ranita no hay datos de recibo (ni mermas): todo sale de los kg de campo.
 import { dbGetAll } from "./db.js";
-import { APP_CONFIG } from "./config.js";
 import { getSilosBolsaConStock } from "./stockUtils.js";
 import { calcularReporte, opcionesReporte } from "./reporteCalculo.js";
-import { traerDescargas } from "./sync.js";
-
-// Los kg de recibo viven solo en la planilla: se traen al abrir la pestaña y se
-// guarda la última copia para verla sin señal.
-const CACHE_KEY = "appcampo_descargas_" + APP_CONFIG.empresaId;
-// La Ranita todavía no tiene la pestaña "Camiones y descargas": sin ella no hay kg de recibo.
-const MENSAJE_SIN_DESCARGAS = "Todavía no hay descargas vinculadas.";
 
 let seleccion = "";
 
 const miles = (n) => Math.round(n).toLocaleString("es-AR");
 const kgOGuion = (n) => (Math.round(n) ? miles(n) : "–");
-const unDecimal = (n) => (n === null ? "–" : n.toLocaleString("es-AR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + "%");
 const escapar = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-
-function leerCache() {
-  try {
-    return JSON.parse(localStorage.getItem(CACHE_KEY)) || null;
-  } catch {
-    return null;
-  }
-}
-
-// Devuelve "" si quedó actualizado, o el motivo por el que no.
-async function actualizarDescargas() {
-  if (!APP_CONFIG.sheetsWebAppUrl) return "Esta app no tiene planilla conectada.";
-  if (!navigator.onLine) return "Sin conexión.";
-  try {
-    const data = await traerDescargas();
-    if (!data.ok) {
-      const motivo = String(data.error);
-      return motivo.includes("tipo desconocido") || motivo.includes("no existe la pestaña") ? MENSAJE_SIN_DESCARGAS : "La planilla respondió: " + data.error;
-    }
-    localStorage.setItem(CACHE_KEY, JSON.stringify({ fecha: new Date().toISOString(), filas: data.descargas }));
-    return "";
-  } catch {
-    return "No se pudo conectar con la planilla.";
-  }
-}
 
 function tarjeta(titulo, valor, unidad = "kg") {
   return `<div class="rep-total"><span>${titulo}</span><strong>${valor}</strong><em>${unidad}</em></div>`;
@@ -49,48 +16,26 @@ function tarjeta(titulo, valor, unidad = "kg") {
 
 const rinde = (v) => (v === null ? "–" : miles(v));
 
-// hayRecibo: hay descargas vinculadas. hayMarca: la app ya permite marcar la última carga del lote.
-function filaLote(f, { hayRecibo, hayMarca }) {
-  const marcas = [
-    !hayMarca || f.finalizado ? "" : '<span class="rep-pendiente" title="El lote todavía no se marcó como finalizado">rinde parcial</span>',
-    hayRecibo && f.sinDescarga ? `<span class="rep-pendiente" title="Camiones sin descarga">${f.sinDescarga} sin descarga</span>` : "",
-  ].join("");
+// hayMarca: la app ya permite marcar la última carga del lote.
+function filaLote(f, hayMarca) {
+  const marca = !hayMarca || f.finalizado ? "" : '<span class="rep-pendiente" title="El lote todavía no se marcó como finalizado">rinde parcial</span>';
   return `<tr>
-    <th scope="row">${escapar(f.nombre)}${marcas}</th>
+    <th scope="row">${escapar(f.nombre)}${marca}</th>
     <td>${f.ha ? f.ha.toLocaleString("es-AR") : "–"}</td>
     <td>${f.haCosechada ? f.haCosechada.toLocaleString("es-AR") : "–"}</td>
     <td>${miles(f.campo)}</td>
     <td class="rep-rinde">${rinde(f.rindeCampo)}</td>
     <td class="rep-rinde rep-cos">${rinde(f.rindeCampoCos)}</td>
-    <td>${kgOGuion(f.brutos)}</td>
-    <td>${kgOGuion(f.mermas)}</td>
-    <td>${unDecimal(f.pctMerma)}</td>
-    <td>${kgOGuion(f.netos)}</td>
     <td>${kgOGuion(f.silo)}</td>
-    <td class="rep-rinde">${rinde(f.rindeBruto)}</td>
-    <td class="rep-rinde">${rinde(f.rindeNeto)}</td>
-    <td class="rep-rinde rep-cos">${rinde(f.rindeBrutoCos)}</td>
-    <td class="rep-rinde rep-cos">${rinde(f.rindeNetoCos)}</td>
   </tr>`;
 }
 
-function cuerpoReporte(r, opciones) {
-  const { hayRecibo, hayMarca } = opciones;
+function cuerpoReporte(r, hayMarca) {
   const avisos = [];
-  if (!hayRecibo) {
-    avisos.push("Todavía no hay descargas vinculadas: por ahora valen los kg y los rindes de campo.");
-  } else if (r.total.sinDescarga) {
-    avisos.push(
-      `${r.total.sinDescarga} camión(es) todavía sin descarga (${miles(r.total.kgSinDescarga)} kg de campo): los rindes marcados están incompletos.`
-    );
-  }
   if (hayMarca && r.sinFinalizar.length) {
     avisos.push(`Lotes sin finalizar: ${r.sinFinalizar.map(escapar).join(", ")}. Su rinde es parcial hasta que se marque la última carga del lote.`);
   }
   if (r.sinHa.length) avisos.push(`Sin hectáreas en Plan de Siembra: ${r.sinHa.map(escapar).join(", ")}. No entran en el rinde total.`);
-  if (Math.round(r.sinLoteBrutos)) {
-    avisos.push(`${miles(r.sinLoteBrutos)} kg brutos recibidos salieron de stock cargado a mano en silo bolsa: no son de ningún lote.`);
-  }
   if (r.sinOrigen.length) {
     const nombres = r.sinOrigen.slice(0, 8).map(escapar).join(", ") + (r.sinOrigen.length > 8 ? "…" : "");
     avisos.push(`${r.sinOrigen.length} bolsas sin lote de origen (${nombres}): no entran en el rinde por lote. Se completa en la columna loteOrigen de Maestros - Silos Bolsa.`);
@@ -99,11 +44,8 @@ function cuerpoReporte(r, opciones) {
     avisos.push(`Bolsas con varios lotes sin los kg de cada uno: ${r.ambiguas.map(escapar).join(", ")}. Escribilo así: 6m1: 120000; 6m3: 80000.`);
   }
   return `
-    <div class="rep-totales rep-cinco">
+    <div class="rep-totales">
       ${tarjeta("Kg campo (desde lote)", miles(r.total.campo))}
-      ${tarjeta("Kg brutos recibo", miles(r.total.brutos))}
-      ${tarjeta("Mermas", miles(r.total.mermas))}
-      ${tarjeta("Kg netos a liquidar", miles(r.total.netos))}
       ${tarjeta("En silo bolsa", miles(r.saldoSilos))}
     </div>
     ${avisos.map((a) => `<div class="rep-aviso">${a}</div>`).join("")}
@@ -112,16 +54,13 @@ function cuerpoReporte(r, opciones) {
       <div class="rep-scroll">
         <table class="rep-tabla">
           <thead><tr>
-            <th>Lote</th><th>Ha sembradas</th><th>Ha cosechadas</th><th>Kg campo</th><th>Rinde campo s/ sembrada kg/ha</th><th class="rep-cos">Rinde campo s/ cosechada kg/ha</th><th>Kg brutos recibo</th><th>Mermas (kg)</th><th>% merma</th>
-            <th>Kg netos</th><th>Kg en silo bolsa</th>
-            <th>Rinde bruto s/ sembrada kg/ha</th><th>Rinde neto s/ sembrada kg/ha</th>
-            <th class="rep-cos">Rinde bruto s/ cosechada kg/ha</th><th class="rep-cos">Rinde neto s/ cosechada kg/ha</th>
+            <th>Lote</th><th>Ha sembradas</th><th>Ha cosechadas</th><th>Kg campo</th><th>Rinde campo s/ sembrada kg/ha</th><th class="rep-cos">Rinde campo s/ cosechada kg/ha</th><th>Kg en silo bolsa</th>
           </tr></thead>
-          <tbody>${r.filas.map((f) => filaLote(f, opciones)).join("")}</tbody>
-          <tfoot>${filaLote({ ...r.total, sinDescarga: 0 }, opciones)}</tfoot>
+          <tbody>${r.filas.map((f) => filaLote(f, hayMarca)).join("")}</tbody>
+          <tfoot>${filaLote(r.total, hayMarca)}</tfoot>
         </table>
       </div>
-      <p class="muted">Kg campo = lo que fue del lote a camión más lo que fue a silo bolsa. Rinde campo = kg campo / hectáreas. Rinde bruto y neto = (kg recibidos + saldo en silo bolsa) / hectáreas, sobre la superficie sembrada y sobre la cosechada. Las hectáreas cosechadas se cargan en la columna superficieCosechada de Maestros - Plan Siembra.</p>
+      <p class="muted">Kg campo = lo que fue del lote a camión más lo que fue a silo bolsa. Rinde = kg campo / hectáreas, sobre la superficie sembrada y sobre la cosechada. Las hectáreas cosechadas se cargan en la columna superficieCosechada de Maestros - Plan Siembra.</p>
     </div>
     <div class="card">
       <h2 style="margin-top:0;">Silo bolsa</h2>
@@ -139,7 +78,7 @@ function cuerpoReporte(r, opciones) {
     </div>`;
 }
 
-async function dibujar(container, estado) {
+async function dibujar(container) {
   const [cargas, planes, silos] = await Promise.all([dbGetAll("cargasGranos"), dbGetAll("planSiembra"), getSilosBolsaConStock()]);
   const el = container.querySelector("#reporte");
   if (!el) return; // el usuario ya cambió de pestaña
@@ -149,42 +88,27 @@ async function dibujar(container, estado) {
     return;
   }
   const elegida = opciones.find((o) => o.clave === seleccion) || opciones[0];
-  const cache = leerCache();
-  const reporte = calcularReporte({
-    cargas,
-    silos,
-    planes,
-    descargas: cache ? cache.filas : [],
-    campaniaId: elegida.campaniaId,
-    grano: elegida.grano,
-  });
-  const actualizado = cache ? "Recibo actualizado el " + new Date(cache.fecha).toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short" }) : "Sin datos de recibo";
+  const reporte = calcularReporte({ cargas, silos, planes, campaniaId: elegida.campaniaId, grano: elegida.grano });
   el.innerHTML = `
     <div class="card">
-      <div class="field" style="margin-bottom:6px;">
+      <div class="field" style="margin-bottom:0;">
         <label for="repCampania">Campaña y cultivo</label>
         <select id="repCampania">${opciones
           .map((o) => `<option value="${o.clave}"${o === elegida ? " selected" : ""}>${escapar(o.cultivo)}${o.campaniaNombre ? " · " + escapar(o.campaniaNombre) : ""}</option>`)
           .join("")}</select>
       </div>
-      <div class="muted">${actualizado}${estado ? " · " + escapar(estado) : ""}</div>
     </div>
-    ${cuerpoReporte(reporte, {
-      hayRecibo: !!cache && cache.filas.length > 0,
-      hayMarca: cargas.some((c) => c.lotesFinalizados !== undefined),
-    })}`;
+    ${cuerpoReporte(reporte, cargas.some((c) => c.lotesFinalizados !== undefined))}`;
   el.querySelector("#repCampania").addEventListener("change", (e) => {
     seleccion = e.target.value;
-    dibujar(container, estado);
+    dibujar(container);
   });
 }
 
 const reportesView = {
   async render(container) {
     container.innerHTML = '<div id="reporte"></div>';
-    await dibujar(container, "actualizando…");
-    // Sin esperar: la pestaña se ve al instante con la última copia.
-    actualizarDescargas().then((error) => dibujar(container, error));
+    await dibujar(container);
   },
 };
 

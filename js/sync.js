@@ -577,6 +577,10 @@ async function importarMaestrosAhora() {
     let nuevos = 0;
     let actualizados = 0;
     const clavesDePlanilla = new Map(); // nombre|cultivo|campaña → cuántas filas tiene en la planilla
+    // Cada registro local se asigna a una sola fila: un silo repetido a propósito (ej. llenado
+    // desde dos lotes) no puede pisar dos veces el mismo y perder los datos de una fila.
+    const usados = new Set();
+    const libres = () => existentes.filter((s) => !usados.has(s.id));
     for (const fila of filas) {
       const nombre = String(fila.nombre || "").trim();
       if (!nombre) continue;
@@ -594,21 +598,21 @@ async function importarMaestrosAhora() {
       // como puro marcador para no perder la referencia de esa carga.
       const esCascaron = (s) => !s.campaniaId && !s.cultivo && !s.kgTotalInicial;
       // 1) Coincidencia exacta por nombre+cultivo+campaña.
-      let existente = existentes.find((s) => mismoNombreCultivo(s) && (s.campaniaId || null) === campaniaId);
+      let existente = libres().find((s) => mismoNombreCultivo(s) && (s.campaniaId || null) === campaniaId);
       // 2) Si no hay exacta, puede ser un silo YA CARGADO en el dispositivo
       // de antes de que existiera esta columna (sin campaniaId todavía) al
       // que recién ahora se le asignó campaña en la Sheet — se actualiza ESE
       // registro en el lugar (conserva su id, y con él todo el historial de
       // cargas que ya lo tenían como origen) en vez de crear uno nuevo vacío.
       if (!existente) {
-        existente = existentes.find((s) => mismoNombreCultivo(s) && !s.campaniaId);
+        existente = libres().find((s) => mismoNombreCultivo(s) && !s.campaniaId);
       }
       // 3) Si tampoco hay eso, puede ser un cascarón (ver esCascaron arriba)
       // — el cultivo de este import es la primera info real que recibe, así
       // que se lo adopta por NOMBRE solo (el cultivo vacío del cascarón no
       // tiene por qué coincidir con el real).
       if (!existente) {
-        existente = existentes.find((s) => mismoNombre(s) && esCascaron(s));
+        existente = libres().find((s) => mismoNombre(s) && esCascaron(s));
       }
       const record = existente ? { ...existente } : { id: uid(), nombre };
       record.cultivo = cultivo;
@@ -617,6 +621,7 @@ async function importarMaestrosAhora() {
       record.kgTotalInicial = parseFloat(fila.kgTotalInicial) || 0;
       record.playa = String(fila.playa === undefined || fila.playa === null ? "" : fila.playa).trim();
       if (fila.loteOrigen !== undefined) record.loteOrigen = String(fila.loteOrigen || "").trim();
+      usados.add(record.id);
       await dbPut("silosBolsa", record);
       if (existente) actualizados++;
       else nuevos++;
@@ -1252,9 +1257,4 @@ async function pullAll() {
   }
 }
 
-// Kg de recibo de cada camión (pestaña "Camiones y descargas"), para el Reporte.
-function traerDescargas() {
-  return llamarBackend({ accion: "leerDescargas" });
-}
-
-export { traerDescargas, syncAll, contarPendientes, importarMaestros, pullAll, subirZonasPendientes, subirContratistasPendientes, subirProductosPendientes, describirErrorDeRed };
+export { syncAll, contarPendientes, importarMaestros, pullAll, subirZonasPendientes, subirContratistasPendientes, subirProductosPendientes, describirErrorDeRed };
